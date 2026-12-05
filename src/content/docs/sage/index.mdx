@@ -1,0 +1,69 @@
+---
+title: "SAGE Gateway Software"
+description: "SAGE (Supplier-Aware Gateway Engine) — the open-source Shannon gateway PNF runs, and PATH's successor. Loads a PATH config unmodified."
+section: "sage"
+persona: ["gateway-operator", "developer", "core-developer"]
+tabs: false
+status: "stable"
+sources: ["pokt-network/sage@v0.1.0:README.md", "pokt-network/sage@v0.1.0:ARCHITECTURE.md", "pokt-network/sage@v0.1.0:CHANGELOG.md"]
+lastUpdated: "2026-12-05"
+---
+
+**SAGE** (Supplier-Aware Gateway Engine) is an open-source Go gateway for Pocket Network Shannon. A client sends an ordinary RPC request (an `eth_blockNumber`, a CometBFT `/status`, a Solana call); SAGE picks a healthy supplier endpoint, signs and sends the relay, grades the response, and feeds the result back into reputation so the next request routes better.
+
+SAGE is the successor to [PATH](/path/) and the gateway PNF runs on mainnet. It **loads a PATH config unmodified**, and it tells you at startup about every PATH key it does not act on. See [Migrating from PATH](/sage/migrating-from-path).
+
+- Source: [github.com/pokt-network/sage](https://github.com/pokt-network/sage)
+- Releases (binaries and container image): [github.com/pokt-network/sage/releases](https://github.com/pokt-network/sage/releases)
+
+## Who SAGE Is For
+
+- **Gateway operators** running RPC access on Pocket, for themselves or for customers
+- **Chain foundations** running a dedicated endpoint for their ecosystem
+- **Developers** who need their own access point rather than a public endpoint
+- **Core developers** extending routing, QoS or response analysis
+
+## How It Works
+
+Every relay passes through a chain of small middleware, each with one concern. The order comes from config, and startup refuses an order that breaks a rule such as "endpoint selection runs inside retry":
+
+```
+Client request
+  → parse (service, RPC type, QoS plugin)
+    → cache / batch / coalescing
+      → retry → hedge
+        → circuit breaker → endpoint selection
+          → sign and send the relay → grade the response
+Client response ←──────────────────────────────┘
+```
+
+Each response gets a verdict and an **attribution**: supplier, blockchain, client or unknown. A chain's own answer, such as a reverted call or a missing block, is delivered to the client and does not count against the supplier that relayed it.
+
+### QoS Plugins
+
+| Plugin | Chains | What it adds |
+| --- | --- | --- |
+| **EVM** | Ethereum, Base, Arbitrum, Polygon, BSC, … | Block height tracking, archival routing, JSON-RPC and WebSocket |
+| **Cosmos** | Pocket, Osmosis, Celestia, sei, … | REST, CometBFT and JSON-RPC, including a chain's EVM face |
+| **Solana** | Solana | Slot tracking, JSON-RPC |
+| **TRON** | TRON | Both TRON request framings |
+| **JSON-height** | NEAR, Sui, and similar | Height tracking from a declaration: what to ask, and where the answer is |
+| **Passthrough** | Any other service | Relays and scores, without understanding the payload |
+
+### Transports
+
+JSON-RPC, REST, CometBFT (by path or by JSON-RPC method), WebSocket with subscriptions, and gRPC (native, with a gRPC-Web fallback).
+
+<Callout type="warning">
+  SAGE authenticates no clients and rate-limits nothing. Every relay it accepts is signed with your gateway key and paid for by your staked applications. Put port `3069` behind an authenticating, rate-limiting proxy; never expose it to the internet directly.
+</Callout>
+
+## What's in This Section
+
+- [Quickstart](/sage/quickstart) — run SAGE and serve a relay
+- [Installation](/sage/installation) — release binaries, container image, building from source
+- [Configuration](/sage/configuration) — what a config needs, and where the full key reference lives
+- [Architecture](/sage/architecture) — the middleware chain, QoS, response grading, reputation, WebSocket
+- [Operating](/sage/operating) — ports, Kubernetes probes, Redis, metrics, the admin API
+- [Migrating from PATH](/sage/migrating-from-path) — what carries over unchanged, and what differs
+- [Developing](/sage/developing) — adding a middleware or a chain
