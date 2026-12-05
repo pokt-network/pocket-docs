@@ -89,7 +89,7 @@ services:
 | --- | --- |
 | `gateway_config.retry_config` | `max_retries` (rotates to another endpoint each time), `hedge_delay` (race a second endpoint after this long; `0` turns hedging off), `max_latency` (total budget across attempts) |
 | `gateway_config.active_health_checks` | Probe cadence and the checks themselves. With several replicas, only the elected leader sends probes |
-| `redis_config` | Optional. Shares state across replicas; see [Operating](/sage/operating#several-replicas-and-redis) |
+| `redis_config` | Optional. Shares flags, drains and circuit breakers across replicas, and gives a starting replica the leader's reputation; see [Operating](/sage/operating#several-replicas-and-redis) |
 | `router_config` | Relay port (default `3069`), body size limits, server timeouts, and `trusted_proxies`: the proxy ranges whose `X-Forwarded-For` SAGE believes |
 | `admin_config` | Admin API address (default `localhost:9091`) and `auth_token` |
 | `metrics_config` | Prometheus address (default `:9090`); `pprof_addr` (off unless set) |

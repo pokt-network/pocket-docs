@@ -73,11 +73,11 @@ volumes:
 
 Redis is optional. Without it, each replica runs on its own view and the gateway still works. With it:
 
-- Feature flags, drains, bans and circuit breakers are shared across replicas.
+- Feature flags, drains, bans, health-probe results and circuit breakers are shared across replicas.
 - One replica is elected to send health-check probes; the others apply its results.
-- Reputation is saved to Redis, and a replica that starts or restarts begins from it instead of re-learning. After that, each replica scores from its own traffic.
+- The leader saves its reputation to Redis, and a replica that starts adopts it instead of re-learning. Reputation is not shared live: after that, each replica scores from its own traffic.
 
-If Redis becomes unreachable, every replica falls back to local state and keeps serving, and rejoins without a restart when Redis answers again. Redis Sentinel is supported through `redis_config.sentinel_master`.
+If Redis becomes unreachable, every replica falls back to local state and keeps serving (a replica that starts meanwhile starts with cold reputation), and rejoins without a restart when Redis answers again. Redis Sentinel is supported through `redis_config.sentinel_master`.
 
 ## Degraded Modes
 
