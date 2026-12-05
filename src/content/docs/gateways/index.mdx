@@ -26,19 +26,19 @@ This is the same model PNF uses to operate [api.pocket.network](https://api.pock
 
 | Component | Purpose |
 | --- | --- |
-| **[PATH](/path/)** | The gateway software — routes requests, manages QoS, handles sessions |
+| **[SAGE](/sage/)** | The gateway software — routes requests, manages QoS, handles sessions. Its predecessor, [PATH](/path/), is still documented |
 | **Gateway stake** | Minimum <GovParam module="gateway" param="min_stake" format="pokt" /> POKT staked on-chain |
 | **Application stake(s)** | One per customer segment — the payment mechanism (burn POKT per relay) |
-| **Backend nodes** | Optional — PATH routes to Pocket's Supplier pool by default |
+| **Backend nodes** | Optional — SAGE routes to Pocket's Supplier pool by default |
 
 ## Getting Started
 
-1. **Install PATH** — Clone and configure [PATH](/path/installation). It's the same software PNF uses in production.
+1. **Install SAGE** — Install and configure [SAGE](/sage/installation). It's the software PNF runs in production, and it loads a PATH config unmodified.
 2. **Configure services** — Set which chains you want to support
 3. **Stake your Gateway** — Submit a gateway stake transaction via `pocketd` or the staking UI
 4. **Stake Applications** — Each Application burns POKT for relay traffic
 5. **Point customers** — Your customers use your endpoint URL as a drop-in replacement for any RPC provider
-6. **Monitor and scale** — PATH exposes Prometheus metrics; scale horizontally with Redis
+6. **Monitor and scale** — SAGE exposes Prometheus metrics; scale horizontally with Redis
 
 ## Active Gateway Operators
 

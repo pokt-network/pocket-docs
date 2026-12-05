@@ -1,0 +1,115 @@
+---
+title: "SAGE Quickstart"
+description: "Run SAGE locally: first with no network at all on the mock backend, then against Pocket mainnet."
+section: "sage"
+persona: ["gateway-operator"]
+tabs: false
+status: "stable"
+sources: ["pokt-network/sage@v0.1.0:README.md", "pokt-network/sage@v0.1.0:docs/operations.md", "pokt-network/sage@v0.1.0:bench/mock-config.yaml"]
+lastUpdated: "2026-12-05"
+---
+
+This guide gets SAGE serving a relay in two steps: first on its built-in mock backend, which needs no keys, full node or suppliers, then against Pocket mainnet.
+
+## 1. Get SAGE
+
+Download a binary for your platform from the [latest release](https://github.com/pokt-network/sage/releases/latest), or build from source:
+
+```bash
+git clone https://github.com/pokt-network/sage.git
+cd sage
+make sage_build          # → bin/sagegw
+```
+
+Building needs the Go version named in `go.mod`. [Installation](/sage/installation) covers the container image.
+
+## 2. Run on the Mock Backend
+
+The mock backend answers relays in-process with canned responses. Nothing is signed and no POKT is spent, so it is the safe way to see the gateway work:
+
+```bash
+./bin/sagegw -config bench/mock-config.yaml
+```
+
+In another terminal:
+
+```bash
+curl -s -X POST http://localhost:3069/v1 \
+  -H "Content-Type: application/json" \
+  -H "Target-Service-Id: eth" \
+  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+```
+
+<Callout type="info">
+  A request names its service with the `Target-Service-Id` header, not in the URL path. Common service IDs: `eth`, `base`, `arb-one`, `poly`, `bsc`, `solana`.
+</Callout>
+
+## 3. Run Against Mainnet
+
+### Prerequisites
+
+- A staked Gateway (minimum <GovParam module="gateway" param="min_stake" format="pokt" /> POKT) — see [Gateway Staking](/gateways/staking)
+- At least one staked Application delegated to that Gateway — see [Delegation](/gateways/delegation)
+- A Shannon full node, or the public one below
+
+### Configure
+
+Create `config.yaml`:
+
+```yaml
+full_node_config:
+  rpc_url: https://sauron-rpc.infra.pocket.network
+  grpc_config:
+    host_port: sauron-grpc.infra.pocket.network:443
+    insecure: false
+
+gateway_config:
+  gateway_mode: centralized
+  gateway_address: "pokt1your_gateway_address"
+  gateway_private_key_hex: "your_64_char_hex_private_key"
+  owned_apps_addresses:
+    - "pokt1your_application_address"
+  services:
+    - id: eth
+      type: evm
+      rpc_types: [json_rpc, websocket]
+```
+
+`owned_apps_addresses` lists the applications SAGE relays for; each must be delegated on-chain to `gateway_address`. SAGE signs every relay with the gateway key. A PATH config that names apps by `owned_apps_private_keys_hex` instead also works; SAGE derives the addresses and warns at startup.
+
+<Callout type="danger">
+  `gateway_private_key_hex` is a secret. Keep the config file out of version control and readable only by the gateway's user.
+</Callout>
+
+### Run
+
+```bash
+./bin/sagegw -config config.yaml
+```
+
+Read the startup log. SAGE never refuses a config for a key it does not know, so the log is where it says which keys it ignored, which it parses but does not act on, and which probably do not do what you meant.
+
+### Test
+
+```bash
+curl -s -X POST http://localhost:3069/v1 \
+  -H "Content-Type: application/json" \
+  -H "Target-Service-Id: eth" \
+  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+```
+
+### Check Health
+
+```bash
+curl -s http://localhost:3069/health      # liveness: 200 while the process serves
+curl -s http://localhost:3069/ready       # 503 until sessions and reputation are warm
+curl -s http://localhost:3069/ready/eth   # 503 until eth holds a session with endpoints
+```
+
+`/ready` can take one probe cycle after a cold start, because SAGE waits until health checks have covered the configured services before it takes traffic.
+
+## Next Steps
+
+- [Configuration](/sage/configuration) — services, retries, Redis, health checks
+- [Operating](/sage/operating) — ports, Kubernetes probes, metrics and the admin API
+- [Migrating from PATH](/sage/migrating-from-path) — if you run PATH today
