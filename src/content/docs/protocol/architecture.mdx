@@ -6,7 +6,7 @@ persona: ["core-developer"]
 tabs: false
 status: "draft"
 sources: ["zip4/poktroll/CLAUDE.md", "zip4/poktroll/docusaurus/3_protocol/actors/", "zip4/poktroll/.serena/memories/module_architecture_and_relationships.md"]
-lastUpdated: "2026-09-27"
+lastUpdated: "2026-12-11"
 ---
 
 
@@ -36,7 +36,7 @@ On-chain state lives in `x/supplier/`. The `Supplier` struct separates owner and
 
 ### Gateway
 
-Gateways are intermediaries that abstract protocol complexity for Applications. They stake POKT, accept delegations from Applications, sign relay requests on their behalf, and provide QoS, load balancing, and failover. The reference Gateway implementation is the open-source [PATH framework](/path/).
+Gateways are intermediaries that abstract protocol complexity for Applications. They stake POKT, accept delegations from Applications, sign relay requests on their behalf, and provide QoS, load balancing, and failover. The reference Gateway implementation is [SAGE](/sage/) (Supplier-Aware Gateway Engine), the open-source gateway PNF runs on mainnet and the successor to the [PATH framework](/path/).
 
 On-chain state lives in `x/gateway/`. The `Gateway` struct stores the address and stake.
 
@@ -116,17 +116,32 @@ For the full relay flow with code-level detail, see the [Sessions, Claims & Proo
 
 ## Timing Windows
 
-Shannon uses block-height-based timing windows for the claim and proof lifecycle. These windows are governance-controlled parameters defined in `x/shared`.
+Shannon uses block-height-based timing windows for the claim and proof lifecycle. These windows are governance-controlled parameters defined in `x/shared`, under the names below, which are the names the [Explorer](https://explorer.pocket.network/params) and `pocketd query shared params` show.
 
 ```
-Block N                     Session starts
-Block N + session_length    Session ends
-  + grace_period            Grace period ends (late relays still accepted)
-  + claim_open_offset       Claim window opens → Supplier submits MsgCreateClaim
-  + claim_close_offset      Claim window closes
-  + proof_open_offset       Proof window opens → Supplier submits MsgSubmitProof
-  + proof_close_offset      Proof window closes → Tokenomics settlement triggers
+S = session start height
+E = S + num_blocks_per_session − 1                      Session ends (last block of the session)
+E + grace_period_end_offset_blocks                      Grace period ends (late relays still accepted)
+C = E + claim_window_open_offset_blocks + 1             Claim window opens → Supplier submits MsgCreateClaim
+C + claim_window_close_offset_blocks                    Claim window closes
+P = claim close + proof_window_open_offset_blocks       Proof window opens → Supplier submits MsgSubmitProof
+P + proof_window_close_offset_blocks                    Proof window closes → Tokenomics settlement triggers
 ```
+
+The grace period and the claim window are both measured from the session's end, not stacked; the extra block before the claim window opens lets relays from the session's last block into the claim.
+
+Current mainnet values, refreshed from the chain each time these docs are built:
+
+| Parameter | Value (blocks) |
+|-----------|----------------|
+| `num_blocks_per_session` | <GovParam module="shared" param="num_blocks_per_session" /> |
+| `grace_period_end_offset_blocks` | <GovParam module="shared" param="grace_period_end_offset_blocks" /> |
+| `claim_window_open_offset_blocks` | <GovParam module="shared" param="claim_window_open_offset_blocks" /> |
+| `claim_window_close_offset_blocks` | <GovParam module="shared" param="claim_window_close_offset_blocks" /> |
+| `proof_window_open_offset_blocks` | <GovParam module="shared" param="proof_window_open_offset_blocks" /> |
+| `proof_window_close_offset_blocks` | <GovParam module="shared" param="proof_window_close_offset_blocks" /> |
+
+Governance can change these at any time; check the live values on the [Explorer's parameters page](https://explorer.pocket.network/params) before relying on them.
 
 Missing a window means forfeiting rewards for that session. The RelayMiner handles this automatically, but operators should monitor for missed claims or proofs.
 
@@ -189,9 +204,11 @@ The Supplier's off-chain process. It listens for incoming relay requests, valida
 
 See [RelayMiner Setup](/node-operators/relayminer-setup).
 
-### PATH
+### SAGE
 
-The open-source Gateway framework. PATH manages application delegations, routes requests to Suppliers using a QoS reputation system, handles failover and load balancing, and abstracts protocol complexity for end users. See the full [PATH documentation](/path/).
+The open-source Gateway software, and PATH's successor. SAGE signs relays for its delegated applications, picks a healthy Supplier endpoint, grades each response and feeds the result back into a reputation system so later requests route better, with retries, hedging and circuit breaking along the way. It loads a PATH config unmodified. See the full [SAGE documentation](/sage/), and [Migrating from PATH](/sage/migrating-from-path) if you run PATH today.
+
+[PATH](/path/), the earlier Gateway framework, is still documented for operators who have not yet moved.
 
 ## Directory Structure
 
