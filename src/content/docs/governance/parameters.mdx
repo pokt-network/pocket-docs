@@ -59,7 +59,7 @@ Suppliers are the backbone of Pocket Network — they are the node operators who
 
 | Parameter | What It Means |
 | --- | --- |
-| **Minimum Stake** | The smallest amount of POKT a supplier must deposit to be eligible for sessions. This threshold ensures that suppliers have meaningful economic commitment to providing reliable service. Suppliers with more stake may be selected more frequently. |
+| **Minimum Stake** | The smallest amount of POKT a supplier must deposit to be eligible for sessions. This threshold ensures that suppliers have meaningful economic commitment to providing reliable service. Stake is an eligibility requirement, not a selection weighting: staking more than the minimum does not increase how often a supplier is selected. To be eligible, a supplier must be staked for the service with an active configuration at the session's block height; eligible suppliers are then ranked pseudorandomly by a deterministic hash of the session ID and operator address, and the top **Number of Suppliers Per Session** are selected. Within a session, gateways route traffic based on quality of service (latency and reliability), which is what drives a supplier's share of relays and rewards. See [Supplier Rewards & Economics](/node-operators/rewards-economics/). |
 | **Staking Fee** | A small protocol fee charged when a supplier stakes. Think of this as a registration fee that goes to the network. |
 
 ## Service Module Parameters
