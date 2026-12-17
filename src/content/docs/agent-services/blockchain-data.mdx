@@ -1,6 +1,6 @@
 ---
 title: "Blockchain Data for Agents"
-description: "Give an AI agent live blockchain data through Pocket Network: the BlockchainQuery MCP server for Claude, the free public RPC endpoints from any agent framework, and paid blockchain services on the Agentic Portal."
+description: "Give an AI agent live blockchain data through Pocket Network: the BlockchainQuery MCP server for Claude, the public trial RPC endpoints from any agent framework, and paid blockchain services on the Agentic Portal."
 section: "agent-services"
 persona: ["developer"]
 tabs: false
@@ -12,13 +12,13 @@ Blockchain data is one of the categories an agent can reach through Pocket Netwo
 
 | If your agent… | Use |
 | --- | --- |
-| Runs in Claude Desktop | [BlockchainQuery](#blockchainquery-for-claude), a read-only MCP server with no key and no cost |
+| Runs in Claude Desktop | [BlockchainQuery](#blockchainquery-for-claude), a read-only MCP server with no key, on the public trial endpoint |
 | Is your own code or runs in an agent framework | The [public RPC endpoints](#public-rpc-from-agent-frameworks), called as ordinary HTTP tools |
 | Already pays for other services on the Agentic Portal | The portal's [blockchain services](#blockchain-services-on-the-agentic-portal), through the same integration |
 
 ## BlockchainQuery for Claude
 
-[BlockchainQuery](https://github.com/pokt-network/blockchain-query-mcp) is Pocket's MCP server for blockchain data. It gives Claude read-only query tools across six protocol families (EVM, Solana, Cosmos SDK, Sui, Near, and Radix) and routes every query through Pocket's public RPC at [api.pocket.network](https://api.pocket.network). It needs no API key, no account, and no payment.
+[BlockchainQuery](https://github.com/pokt-network/blockchain-query-mcp) is Pocket's MCP server for blockchain data. It gives Claude read-only query tools across six protocol families (EVM, Solana, Cosmos SDK, Sui, Near, and Radix) and routes every query through Pocket's public RPC at [api.pocket.network](https://api.pocket.network). It needs no API key and no account. It runs on the public trial endpoint, so it is subject to the same tight rate limits.
 
 Its tools cover:
 
@@ -31,7 +31,7 @@ To install it, download `BlockchainQuery.mcpb` from the [repository](https://git
 
 ## Public RPC from Agent Frameworks
 
-The Foundation's public RPC endpoints are free and need no key. Every supported chain is at `https://{chain-slug}.api.pocket.network`; the slugs are on [Supported Chains](/developers/supported-chains). Because they are standard JSON-RPC, any framework that can define a tool can use them, with no Pocket-specific library.
+The Foundation's public RPC endpoints are a limited free trial and need no key. The rate limits are tight and can change, so agents doing sustained work should use paid access. Every supported chain is at `https://{chain-slug}.api.pocket.network`; the slugs are on [Supported Chains](/developers/supported-chains). Because they are standard JSON-RPC, any framework that can define a tool can use them, with no Pocket-specific library.
 
 A LangChain tool with web3.py:
 
