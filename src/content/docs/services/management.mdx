@@ -1,11 +1,11 @@
 ---
 title: "Service Management"
-description: "The full pocketd reference for services — add, update, batch-edit, and transfer services, publish and read service cards, and query the service registry and relay mining difficulty."
+description: "The full pocketd reference for services — add, update, batch-edit, and transfer services, restrict which suppliers can serve them, publish and read service cards, and query the service registry and relay mining difficulty."
 section: "services"
 persona: ["node-operator", "developer"]
 tabs: true
 status: "stable"
-lastUpdated: "2026-09-27"
+lastUpdated: "2026-12-21"
 ---
 
 <Tabs>
@@ -105,6 +105,23 @@ If anything fails validation, no changes are submitted. This all-or-nothing appr
 
 A service can be handed to a new owner. The new owner gains the sole right to update the service and receives the owner's share of relay settlements from that point on. Transfers are one transaction, signed by the current owner.
 
+## Restricting Who Can Supply a Service
+
+A service is **open** by default: any staked supplier may serve it. The service owner can restrict it with a **supplier allowlist**. A service is **permissioned** exactly when its allowlist has at least one entry, and removing every entry reopens it.
+
+- **Who is allowed.** A supplier is allowed if its owner address or its operator address is on the list. Listing an owner covers every supplier that owner has; listing an operator covers that one supplier. Revenue share addresses never count.
+- **The owner is not exempt.** To run your own suppliers on your permissioned service, list them too.
+- **Applications are not restricted.** Any staked application can still use a permissioned service, and gateways route to it as they do to any other.
+- **The list belongs to the service.** Transferring the service moves the allowlist to the new owner.
+
+<Callout type="warning">
+  **The first entry closes the service to everyone not listed.** On an open service that already has suppliers, adding the first address makes it permissioned. Suppliers staked on it that are not on the list stop serving it two session starts later. Finish the list within the session in which you add the first entry.
+</Callout>
+
+A supplier that is removed keeps its stake and its other services; only the restricted service is deactivated for it. Sessions already in progress, and the claims for them, are never affected. A removed supplier does not come back by itself: once it is listed again, it re-stakes with the service to serve it.
+
+Registering a service still needs nobody's permission. The allowlist only decides which suppliers may serve a service its owner has chosen to restrict.
+
 ## Querying Services
 
 Anyone on the network can look up information about services. This is part of what makes Pocket Network transparent and permissionless — all service information is publicly available on the blockchain.
@@ -155,6 +172,7 @@ The permanence of identifiers is intentional. Every supplier, application, and g
 | Publish or replace a card | Validate the card locally, then include it when creating or updating the service. |
 | Update multiple services at once | Prepare a list of changes and submit as a batch. |
 | Transfer a service | Sign a transfer to the new owner's address. |
+| Restrict who can supply a service | Add supplier owner or operator addresses to the service's allowlist. |
 | Look up a service, or decode its card | Query the network by service identifier. |
 | See all available services | Query the full service registry. |
 | Check relay mining difficulty or price history | Query difficulty or compute units for any service, at any height. |
@@ -414,6 +432,165 @@ pocketd tx service transfer-service <service_id> <new_owner_address> \
 
 The new owner gains the sole right to update the service and receives the owner's share of relay settlements from that point. The transfer is immediate and cannot be reversed except by the new owner transferring it back.
 
+The service's [supplier allowlist](#restricting-suppliers-with-an-allowlist) moves with it to the new owner.
+
+## Restricting Suppliers with an Allowlist
+
+A service is **open** by default: any staked supplier may serve it. The service owner can restrict it with a **supplier allowlist**. A service is **permissioned** exactly when its allowlist has at least one entry; removing every entry reopens it.
+
+- A supplier is allowed if its `owner_address` **or** its `operator_address` (the supplier ID) is listed. Listing an owner covers its whole fleet of suppliers; listing an operator covers that one supplier. Revenue share addresses never count.
+- Addresses must be canonical (lowercase) bech32; any other form is rejected.
+- The service owner is not exempt: to run your own suppliers on a permissioned service, list them too.
+- Applications are not restricted: any staked application can still use a permissioned service.
+
+<Callout type="warning">
+  **The first entry closes the service to everyone not listed.** On an open service with suppliers, the first entry makes it permissioned. Suppliers already staked on it that are not on the list lose the service (see [When It Takes Effect](#when-it-takes-effect)).
+</Callout>
+
+### Update the Allowlist
+
+```bash
+pocketd tx service update-supplier-allowlist <service_id> \
+    --add <address_1>,<address_2> --remove <address_3> \
+    --from <owner> --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+```
+
+- Only the current service owner can sign.
+- A message carries at most `100` addresses (`--add` and `--remove` combined). It is all-or-nothing, and the error names the offending address.
+- Adding an address that is already listed, or removing one that is not, does nothing.
+- The same address twice within `--add` or within `--remove`, or in both, is an error that rejects the whole message.
+
+<Callout type="warning">
+  **Large updates need more than the default gas limit.** Every entry is written to the store and paid for in gas: about `5,500` gas per newly added address, about `2,000` per removed address, and about `1,000` per address that is already listed (or absent on removal), plus transaction-size gas and about `3` gas per byte of the service's card, because the message reads the whole service. A message with 100 new addresses needs about `550,000` gas for the update alone, so the default limit of `200000` runs out after roughly 30 additions. Use `--gas auto` as above, or set `--gas` explicitly.
+</Callout>
+
+The commands in this section use `--network=beta`. On MainNet, use `--network=main`; nothing else changes.
+
+### Example: Permission a Service
+
+The owner of the service `my-api` restricts it to one operator's whole fleet and to one more supplier. The addresses are placeholders: use full `pokt1...` addresses.
+
+```bash
+# 1. List an owner address (covers every supplier it owns) and one operator address
+pocketd tx service update-supplier-allowlist my-api \
+    --add pokt1owneraddress...,pokt1operatoraddress... \
+    --from myaccount --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+
+# 2. Confirm the list
+pocketd query service supplier-allowlist my-api --network=beta
+
+# 3. Later, drop one supplier and admit another in the same message
+pocketd tx service update-supplier-allowlist my-api \
+    --add pokt1newoperator... --remove pokt1operatoraddress... \
+    --from myaccount --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+```
+
+Step 1 closes `my-api` to every supplier that is not listed, so put every supplier you want to keep in that first message, or in further messages within the same session.
+
+### Updating More Than 100 Addresses
+
+To change more than `100` addresses at once, put several messages in one transaction. Allow about `700000` gas per 100 added addresses (more if the service has a large card) and give the total as `--gas` to every `--generate-only` call. The fee is the gas limit times the gas price. For example, with two batches (`1400000` gas):
+
+```bash
+# 1. Build one unsigned transaction per batch of up to 100 addresses
+pocketd tx service update-supplier-allowlist <service_id> --add <batch_1_addresses> \
+    --from <owner> --network=beta \
+    --generate-only --gas=1400000 --gas-prices=1upokt > batch1.json
+pocketd tx service update-supplier-allowlist <service_id> --add <batch_2_addresses> \
+    --from <owner> --network=beta \
+    --generate-only --gas=1400000 --gas-prices=1upokt > batch2.json
+
+# 2. Merge the messages of all batches into one transaction
+jq -s '.[0].body.messages = (map(.body.messages) | add) | .[0]' batch1.json batch2.json > merged.json
+
+# 3. Sign it
+pocketd tx sign merged.json --from <owner> --network=beta --output-document signed.json
+
+# 4. Broadcast it
+pocketd tx broadcast signed.json --network=beta
+```
+
+When first permissioning a service, several separate transactions within the same session also work.
+
+### When It Takes Effect
+
+- **Any stake message that lists the service** (a new stake or a re-stake, even one that only changes an endpoint) by a supplier whose owner and operator are both unlisted is rejected immediately, as soon as the list has an entry.
+- **First entry on an open service:** already-staked suppliers that are not listed lose the service at the **second session start** after the entry. You have the rest of the current session, in any number of transactions, to finish the list.
+- **Later removals** (the service is already permissioned): the removed supplier loses the service at the **next session start**. A removal made after the first entry but before that next session start joins the first entry's pending pass, so that supplier also leaves at the **second session start**.
+- The pass checks at most 200 supplier configs per block, a budget shared by every service with a pending pass, and a removal made while a pass is running can need a second pass. So on a service with thousands of suppliers, or while other services are being swept, suppliers the pass reaches after the next session start leave one or more sessions later.
+- Current sessions, and their claims, are never affected.
+- Only that service is deactivated: the supplier stays staked and keeps its other services. A supplier whose only service is deactivated stays staked with zero services and earns nothing until it re-stakes with services.
+- A removed supplier does not come back by itself. After it is listed again, it re-stakes with the service in its config to serve it.
+- Removing every entry reopens the service and clears any pending pass, but it does not undo deactivations that are already scheduled: those suppliers re-stake to serve the service again.
+
+### Query the Allowlist
+
+```bash
+# Entries of the list (paginated) and whether the service is permissioned
+pocketd query service supplier-allowlist <service_id> --network=beta
+
+# Whether an address is listed, and whether the service is permissioned
+pocketd query service is-supplier-allowed <service_id> <address> --network=beta
+```
+
+Both commands print YAML by default and omit fields that are false or empty. Add `-o json` for JSON.
+
+`supplier-allowlist` on an open service prints only an empty `pagination`. On a permissioned service it prints the entries:
+
+```yaml
+# Open service
+pagination: {}
+
+# Permissioned service with two entries
+addresses:
+- pokt1operatoraddress...
+- pokt1owneraddress...
+pagination:
+  total: "2"
+permissioned: true
+```
+
+`is-supplier-allowed` has three possible answers:
+
+```yaml
+# The service is open: every staked supplier is allowed
+{}
+
+# The service is permissioned and this address is not listed
+permissioned: true
+
+# The service is permissioned and this address is listed
+listed: true
+permissioned: true
+```
+
+Check both the supplier's owner and operator addresses: the supplier is allowed if either one is listed.
+
+A page holds 100 addresses. For a longer list, pass `--page-limit`, or follow `next_key` with `--page-key`.
+
+Every update emits an `EventServiceSupplierAllowlistUpdated` event. The update transaction does not emit `EventSupplierServiceNotAllowed`: the pass that follows, in later blocks, emits one per scheduled deactivation, with its `effective_height`.
+
+### Reopen a Service
+
+There is no separate command to reopen a service: remove every entry, and the service is open again.
+
+```bash
+# 1. Read the current entries as one comma-separated list
+ADDRESSES=$(pocketd query service supplier-allowlist my-api --network=beta -o json \
+    | jq -r '.addresses | join(",")')
+
+# 2. Remove them all
+pocketd tx service update-supplier-allowlist my-api --remove "${ADDRESSES}" \
+    --from myaccount --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+
+# 3. Confirm: an open service prints only an empty pagination
+pocketd query service supplier-allowlist my-api --network=beta
+```
+
+A message removes at most `100` addresses. For a longer list, repeat the three steps until the query shows no addresses; the service stays permissioned until the last entry is gone.
+
+Reopening does not bring back suppliers that were already deactivated. They re-stake with the service to serve it again.
+
 ## Querying Services
 
 The service module provides several query commands for inspecting services, their price history, and relay mining difficulty.
@@ -537,6 +714,9 @@ The `service_id` is immutable after creation. It serves as the permanent on-chai
 | Publish a card | `pocketd tx service add-service <id> "<name>" <cupr> --card-file ./card.json --from <owner> ...` |
 | Batch update services and cards | `pocketd tx service edit-service --config services.yaml --from <owner> ...` |
 | Transfer a service | `pocketd tx service transfer-service <id> <new-owner> --from <owner> ...` |
+| Update the supplier allowlist | `pocketd tx service update-supplier-allowlist <id> --add <addrs> --remove <addrs> --from <owner> ...` |
+| Query the supplier allowlist | `pocketd query service supplier-allowlist <id>` |
+| Check one address against the allowlist | `pocketd query service is-supplier-allowed <id> <address>` |
 | Query one service | `pocketd query service show-service <id>` |
 | Decode a service's card | `pocketd query service card <id> [--raw]` |
 | Query all services | `pocketd query service all-services` |
