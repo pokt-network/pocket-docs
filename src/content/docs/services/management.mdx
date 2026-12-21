@@ -464,6 +464,29 @@ pocketd tx service update-supplier-allowlist <service_id> \
   **Large updates need more than the default gas limit.** Every entry is written to the store and paid for in gas: about `5,500` gas per newly added address, about `2,000` per removed address, and about `1,000` per address that is already listed (or absent on removal), plus transaction-size gas and about `3` gas per byte of the service's card, because the message reads the whole service. A message with 100 new addresses needs about `550,000` gas for the update alone, so the default limit of `200000` runs out after roughly 30 additions. Use `--gas auto` as above, or set `--gas` explicitly.
 </Callout>
 
+The commands in this section use `--network=beta`. On MainNet, use `--network=main`; nothing else changes.
+
+### Example: Permission a Service
+
+The owner of the service `my-api` restricts it to one operator's whole fleet and to one more supplier. The addresses are placeholders: use full `pokt1...` addresses.
+
+```bash
+# 1. List an owner address (covers every supplier it owns) and one operator address
+pocketd tx service update-supplier-allowlist my-api \
+    --add pokt1owneraddress...,pokt1operatoraddress... \
+    --from myaccount --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+
+# 2. Confirm the list
+pocketd query service supplier-allowlist my-api --network=beta
+
+# 3. Later, drop one supplier and admit another in the same message
+pocketd tx service update-supplier-allowlist my-api \
+    --add pokt1newoperator... --remove pokt1operatoraddress... \
+    --from myaccount --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+```
+
+Step 1 closes `my-api` to every supplier that is not listed, so put every supplier you want to keep in that first message, or in further messages within the same session.
+
 ### Updating More Than 100 Addresses
 
 To change more than `100` addresses at once, put several messages in one transaction. Allow about `700000` gas per 100 added addresses (more if the service has a large card) and give the total as `--gas` to every `--generate-only` call. The fee is the gas limit times the gas price. For example, with two batches (`1400000` gas):
@@ -510,9 +533,63 @@ pocketd query service supplier-allowlist <service_id> --network=beta
 pocketd query service is-supplier-allowed <service_id> <address> --network=beta
 ```
 
-`is-supplier-allowed` omits fields that are false: `{}` means the service is open, and `{"permissioned":true}` alone means the address is not listed. Check both the supplier's owner and operator addresses: the supplier is allowed if either one is listed.
+Both commands print YAML by default and omit fields that are false or empty. Add `-o json` for JSON.
+
+`supplier-allowlist` on an open service prints only an empty `pagination`. On a permissioned service it prints the entries:
+
+```yaml
+# Open service
+pagination: {}
+
+# Permissioned service with two entries
+addresses:
+- pokt1operatoraddress...
+- pokt1owneraddress...
+pagination:
+  total: "2"
+permissioned: true
+```
+
+`is-supplier-allowed` has three possible answers:
+
+```yaml
+# The service is open: every staked supplier is allowed
+{}
+
+# The service is permissioned and this address is not listed
+permissioned: true
+
+# The service is permissioned and this address is listed
+listed: true
+permissioned: true
+```
+
+Check both the supplier's owner and operator addresses: the supplier is allowed if either one is listed.
+
+A page holds 100 addresses. For a longer list, pass `--page-limit`, or follow `next_key` with `--page-key`.
 
 Every update emits an `EventServiceSupplierAllowlistUpdated` event. The update transaction does not emit `EventSupplierServiceNotAllowed`: the pass that follows, in later blocks, emits one per scheduled deactivation, with its `effective_height`.
+
+### Reopen a Service
+
+There is no separate command to reopen a service: remove every entry, and the service is open again.
+
+```bash
+# 1. Read the current entries as one comma-separated list
+ADDRESSES=$(pocketd query service supplier-allowlist my-api --network=beta -o json \
+    | jq -r '.addresses | join(",")')
+
+# 2. Remove them all
+pocketd tx service update-supplier-allowlist my-api --remove "${ADDRESSES}" \
+    --from myaccount --gas auto --gas-prices 1upokt --gas-adjustment 1.5 --network=beta
+
+# 3. Confirm: an open service prints only an empty pagination
+pocketd query service supplier-allowlist my-api --network=beta
+```
+
+A message removes at most `100` addresses. For a longer list, repeat the three steps until the query shows no addresses; the service stays permissioned until the last entry is gone.
+
+Reopening does not bring back suppliers that were already deactivated. They re-stake with the service to serve it again.
 
 ## Querying Services
 

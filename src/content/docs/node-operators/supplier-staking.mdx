@@ -331,8 +331,9 @@ On such a service:
   pocketd query service is-supplier-allowed <service_id> <address> --network=beta
   ```
 
-  The output omits fields that are false: `{}` means the service is open, and
-  `{"permissioned":true}` alone means that address is not listed.
+  The output omits fields that are false: `{}` means the service is open,
+  `permissioned: true` alone means that address is not listed, and
+  `listed: true` with `permissioned: true` means it is listed.
 - If you are not (or no longer) on the list, the service is deactivated for your
   Supplier: at the next session start after the owner removes you from an already
   permissioned service, or at the second session start after the owner adds the
