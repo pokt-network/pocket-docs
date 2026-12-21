@@ -6,7 +6,7 @@ persona: ["all"]
 tabs: false
 status: "stable"
 sources: ["zip2/09-sessions-claims-proofs.md", "zip2/10-tokenomics-overview.md"]
-lastUpdated: "2026-09-27"
+lastUpdated: "2026-12-21"
 ---
 
 Pocket Network is an open, decentralized network for data services. Developers publish an API as a service, independent operators serve it, and AI agents, MCP clients, and apps pay for every request they make. The network meters each request and pays for it on-chain.
@@ -44,7 +44,7 @@ This all happens transparently. From the caller's perspective, it's just a norma
 
 **No single point of failure.** Many independent operators can serve the same service, and gateways route around any that go offline or answer badly. The network is self-healing: when servers fail, requests go elsewhere.
 
-**Fully permissionless.** Anyone can register a service on-chain. Anyone can run a Supplier. There is no allowlist and no approval process on the protocol. Portals curate what they list; the network itself does not.
+**Permissionless by default.** Anyone can register a service on-chain, and anyone can run a Supplier. There is no approval process on the protocol. A service is open to every staked Supplier unless its owner restricts it to a [supplier allowlist](/services/management#restricting-who-can-supply-a-service); that choice belongs to the service owner alone. Portals curate what they list; the network itself does not.
 
 **Privacy-preserving.** Pocket does not store personally identifiable information. The only information recorded is request origin and destination.
 

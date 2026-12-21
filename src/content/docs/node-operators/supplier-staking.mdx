@@ -6,7 +6,7 @@ persona: ["node-operator"]
 tabs: true
 status: "stable"
 sources: ["zip1/06-supplier-staking.md", "zip2/06-supplier-staking.md"]
-lastUpdated: "2026-09-27"
+lastUpdated: "2026-12-21"
 ---
 
 <Tabs>
@@ -316,6 +316,38 @@ Supplier will provide. Each service requires:
     requests (must be publicly reachable).
   - `rpc_type` — One of `JSON_RPC`, `REST`, or `WEBSOCKET`.
 - `rev_share_percent` (optional) — Per-service revenue share override.
+
+### Permissioned Services
+
+A service owner can restrict a service to a supplier allowlist (see
+[Restricting Suppliers with an Allowlist](/services/management#restricting-suppliers-with-an-allowlist)).
+On such a service:
+
+- A stake that lists the service is rejected with `supplier is not allowed on service`
+  unless the stake's `owner_address` **or** `operator_address` is on the allowlist.
+  Check both addresses first; either one listed is enough:
+
+  ```bash
+  pocketd query service is-supplier-allowed <service_id> <address> --network=beta
+  ```
+
+  The output omits fields that are false: `{}` means the service is open, and
+  `{"permissioned":true}` alone means that address is not listed.
+- If you are not (or no longer) on the list, the service is deactivated for your
+  Supplier: at the next session start after the owner removes you from an already
+  permissioned service, or at the second session start after the owner adds the
+  first entry to a previously open service. On a service with thousands of
+  suppliers this can reach some of them one or more sessions later.
+- The Supplier stays staked and keeps its other services. A Supplier whose only
+  service is deactivated stays staked with zero services and earns nothing until
+  it re-stakes with services. Current sessions and their claims are not affected.
+- One `EventSupplierServiceNotAllowed` event, with its `effective_height`, is
+  emitted per scheduled deactivation.
+- To serve the service again, get listed again, then re-stake with the service in
+  `services`.
+- A stake-only update that changes `owner_address` is never rejected, but it
+  deactivates, at the next session start, the services that neither the new owner
+  nor the operator is allowed on.
 
 ## Staking a Supplier
 
